@@ -1,0 +1,42 @@
+# Render Blueprint - Infrastructure as Code for ThirdEye
+# Deploy with: Connect GitHub repo to Render and select this blueprint
+
+services:
+  # Backend API Service
+  - type: web
+    name: thirdeye-api
+    runtime: docker
+    repo: https://github.com/its-ss/ThirdEye
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./data/thirdeye.db
+    disk:
+      name: thirdeye-data
+      mountPath: /app/data
+      sizeGB: 1
+    healthCheckPath: /api/health
+
+  # Frontend Static Site
+  - type: web
+    name: thirdeye-dashboard
+    runtime: static
+    repo: https://github.com/its-ss/ThirdEye
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=31536000
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          name: thirdeye-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
